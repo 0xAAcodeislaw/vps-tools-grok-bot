@@ -107,6 +107,9 @@ CHANGELOG.md           相对上游的行为变化
 ```bash
 bash scripts/bundle.sh
 bash scripts/lint.sh
+# 缺少 shellcheck 时默认警告并继续；CI 可用：
+# bash scripts/lint.sh --strict
+# LINT_STRICT=1 bash scripts/lint.sh
 bash tests/unit_test.sh
 bash tests/smoke_test.sh
 # 或一次性执行：

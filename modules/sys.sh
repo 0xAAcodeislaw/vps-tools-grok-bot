@@ -610,15 +610,27 @@ tool_timezone_menu() {
     done
 }
 
+firewall_ensure_iptables() {
+    if have_cmd iptables; then
+        return 0
+    fi
+    log_warn "当前系统未安装 iptables。"
+    confirm_action "是否现在安装 iptables？" || return 130
+    pkg_install iptables
+}
+
 tool_firewall_menu() {
     require_root || return 1
     VT_IN_MENU=1
-    pkg_install iptables || true
     while true; do
         safe_clear
         printf '%s防火墙管理 (iptables)%s\n' "$C_CYAN" "$C_RESET"
         printf '%s----------------------------------%s\n' "$C_CYAN" "$C_RESET"
-        iptables -L INPUT -n --line-numbers 2>/dev/null | head -n 20 || true
+        if have_cmd iptables; then
+            iptables -L INPUT -n --line-numbers 2>/dev/null | head -n 20 || true
+        else
+            printf 'iptables 未安装。打开本菜单不会自动安装；执行规则变更前会询问是否安装。\n'
+        fi
         printf '%s----------------------------------%s\n' "$C_CYAN" "$C_RESET"
         printf '1. 开放指定端口 (TCP+UDP)     2. 关闭指定端口 (TCP+UDP)\n'
         printf '3. 放行指定 IP / 网段         4. 封禁指定 IP / 网段\n'
@@ -643,6 +655,7 @@ tool_firewall_menu() {
                     pause_continue 1
                     continue
                 fi
+                firewall_ensure_iptables || { pause_continue $?; continue; }
                 if [ "$sub" = "1" ]; then
                     iptables -I INPUT 1 -p tcp --dport "$val" -j ACCEPT
                     iptables -I INPUT 1 -p udp --dport "$val" -j ACCEPT
@@ -664,6 +677,7 @@ tool_firewall_menu() {
                     pause_continue 1
                     continue
                 fi
+                firewall_ensure_iptables || { pause_continue $?; continue; }
                 if [ "$sub" = "3" ]; then
                     iptables -I INPUT 1 -s "$val" -j ACCEPT
                     log_ok "已放行 ${val}"
@@ -683,12 +697,14 @@ tool_firewall_menu() {
                     pause_continue 1
                     continue
                 fi
+                firewall_ensure_iptables || { pause_continue $?; continue; }
                 iptables -D INPUT "$val" || rc=$?
                 pause_continue "$rc"
                 ;;
             6)
                 log_warn "该操作会清空 filter 表规则，可能影响 Docker / 现有防火墙策略。"
                 if confirm_action "确定清空 iptables 规则并放行全部端口吗？"; then
+                    firewall_ensure_iptables || { pause_continue $?; continue; }
                     iptables -P INPUT ACCEPT
                     iptables -P FORWARD ACCEPT
                     iptables -P OUTPUT ACCEPT

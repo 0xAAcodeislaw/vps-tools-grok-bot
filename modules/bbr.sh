@@ -19,8 +19,8 @@ EOF
     fi
     sysctl -p "$conf" >/dev/null 2>&1 || sysctl --system >/dev/null 2>&1 || true
     local cur_cc cur_qd
-    cur_cc="$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || printf 'N/A')"
-    cur_qd="$(sysctl -n net.core.default_qdisc 2>/dev/null || printf 'N/A')"
+    cur_cc="$(read_sysctl net.ipv4.tcp_congestion_control 2>/dev/null || printf 'N/A')"
+    cur_qd="$(read_sysctl net.core.default_qdisc 2>/dev/null || printf 'N/A')"
     if [ "$cur_cc" = "$cc" ]; then
         log_ok "已应用拥塞控制: ${cur_cc} / ${cur_qd}"
         return 0
@@ -212,7 +212,7 @@ apply_kernel_profile() {
 
     local cc="bbr" qdisc="fq"
     modprobe tcp_bbr >/dev/null 2>&1 || true
-    if ! sysctl net.ipv4.tcp_available_congestion_control 2>/dev/null | grep -qw bbr; then
+    if ! read_sysctl net.ipv4.tcp_available_congestion_control 2>/dev/null | grep -qw bbr; then
         cc="cubic"
         qdisc="fq_codel"
     fi
@@ -310,9 +310,9 @@ bbr_menu() {
     while true; do
         safe_clear
         local cc qdisc avail kver rc=0
-        cc="$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || printf 'N/A')"
-        qdisc="$(sysctl -n net.core.default_qdisc 2>/dev/null || printf 'N/A')"
-        avail="$(sysctl -n net.ipv4.tcp_available_congestion_control 2>/dev/null || printf 'N/A')"
+        cc="$(read_sysctl net.ipv4.tcp_congestion_control 2>/dev/null || printf 'N/A')"
+        qdisc="$(read_sysctl net.core.default_qdisc 2>/dev/null || printf 'N/A')"
+        avail="$(read_sysctl net.ipv4.tcp_available_congestion_control 2>/dev/null || printf 'N/A')"
         kver="$(uname -r)"
 
         printf '%sBBR 加速管理%s\n' "$C_CYAN" "$C_RESET"

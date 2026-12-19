@@ -29,3 +29,10 @@
 - 交互菜单编号、回车返回上一级、CLI 子命令与上游保持一致。
 - 需要 Bash 4+。
 - 默认自更新地址为 `https://raw.githubusercontent.com/0xAAcodeislaw/vps-tools-grok-bot/main`，可通过 `VPS_RAW_BASE` 覆盖。
+
+## 2.0.1 - live-test fixes
+
+- `scripts/lint.sh` 在缺少 `shellcheck` 时默认警告并继续；`--strict` 或 `LINT_STRICT=1` 时仍失败。
+- 拥塞算法 / qdisc 优先读取 `/proc/sys`，非 root 且 PATH 不含 `/usr/sbin` 时也能显示真实值。
+- 系统更新、系统清理、基础工具批量安装增加确认；打开防火墙菜单不再自动安装 `iptables`。
+- Docker 镜像 / 网络 / 卷子菜单与容器子菜单一样显示安装与运行状态。

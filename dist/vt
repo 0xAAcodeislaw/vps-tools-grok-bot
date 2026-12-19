@@ -639,6 +639,36 @@ current_timezone() {
     fi
 }
 
+# Read a kernel sysctl value. Prefer /proc/sys so non-root users without
+# /usr/sbin on PATH still see congestion control and qdisc on Debian.
+read_sysctl() {
+    local key="$1"
+    local proc="/proc/sys/${key//.//}"
+    local val="" sysctl_bin=""
+
+    if [ -r "$proc" ]; then
+        IFS= read -r val <"$proc" || true
+        val="${val%"${val##*[![:space:]]}"}"
+    fi
+    if [ -z "$val" ]; then
+        if have_cmd sysctl; then
+            sysctl_bin="sysctl"
+        elif [ -x /usr/sbin/sysctl ]; then
+            sysctl_bin="/usr/sbin/sysctl"
+        elif [ -x /sbin/sysctl ]; then
+            sysctl_bin="/sbin/sysctl"
+        fi
+        if [ -n "$sysctl_bin" ]; then
+            val="$("$sysctl_bin" -n "$key" 2>/dev/null || true)"
+        fi
+    fi
+    if [ -n "$val" ]; then
+        printf '%s\n' "$val"
+        return 0
+    fi
+    return 1
+}
+
 get_mem_mb() {
     awk '/MemTotal/ {printf "%d", $2/1024}' /proc/meminfo 2>/dev/null || printf '1024\n'
 }
@@ -826,8 +856,8 @@ sys_info() {
     tx="${rx_tx##* }"
 
     local cc qdisc dns tz now_time runtime
-    cc="$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || printf 'N/A')"
-    qdisc="$(sysctl -n net.core.default_qdisc 2>/dev/null || printf 'N/A')"
+    cc="$(read_sysctl net.ipv4.tcp_congestion_control 2>/dev/null || printf 'N/A')"
+    qdisc="$(read_sysctl net.core.default_qdisc 2>/dev/null || printf 'N/A')"
     dns="$(dns_list)"
     tz="$(current_timezone)"
     now_time="$(date "+%Y-%m-%d %H:%M:%S")"
@@ -874,6 +904,7 @@ sys_info() {
 
 sys_update() {
     require_root || return 1
+    confirm_action "确定更新系统软件包吗？" || return 130
     safe_clear
     log_info "正在更新系统软件包..."
     pkg_update_system
@@ -881,6 +912,7 @@ sys_update() {
 
 sys_clean() {
     require_root || return 1
+    confirm_action "确定执行系统垃圾清理吗？" || return 130
     safe_clear
     log_info "正在执行系统垃圾清理..."
     local before_kb after_kb freed_mb pm orphans
@@ -1030,12 +1062,14 @@ basic_tools() {
                 ;;
             21)
                 require_root || continue
+                confirm_action "确定一键安装常用必备工具吗？" || continue
                 local rc=0
                 pkg_install "${VT_ESSENTIAL_TOOLS[@]}" || rc=$?
                 pause_continue "$rc"
                 ;;
             22)
                 require_root || continue
+                confirm_action "确定一键安装以上全部工具吗？" || continue
                 local rc=0
                 pkg_install "${VT_BASIC_TOOLS[@]}" || rc=$?
                 pause_continue "$rc"
@@ -1089,8 +1123,8 @@ EOF
     fi
     sysctl -p "$conf" >/dev/null 2>&1 || sysctl --system >/dev/null 2>&1 || true
     local cur_cc cur_qd
-    cur_cc="$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || printf 'N/A')"
-    cur_qd="$(sysctl -n net.core.default_qdisc 2>/dev/null || printf 'N/A')"
+    cur_cc="$(read_sysctl net.ipv4.tcp_congestion_control 2>/dev/null || printf 'N/A')"
+    cur_qd="$(read_sysctl net.core.default_qdisc 2>/dev/null || printf 'N/A')"
     if [ "$cur_cc" = "$cc" ]; then
         log_ok "已应用拥塞控制: ${cur_cc} / ${cur_qd}"
         return 0
@@ -1282,7 +1316,7 @@ apply_kernel_profile() {
 
     local cc="bbr" qdisc="fq"
     modprobe tcp_bbr >/dev/null 2>&1 || true
-    if ! sysctl net.ipv4.tcp_available_congestion_control 2>/dev/null | grep -qw bbr; then
+    if ! read_sysctl net.ipv4.tcp_available_congestion_control 2>/dev/null | grep -qw bbr; then
         cc="cubic"
         qdisc="fq_codel"
     fi
@@ -1380,9 +1414,9 @@ bbr_menu() {
     while true; do
         safe_clear
         local cc qdisc avail kver rc=0
-        cc="$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || printf 'N/A')"
-        qdisc="$(sysctl -n net.core.default_qdisc 2>/dev/null || printf 'N/A')"
-        avail="$(sysctl -n net.ipv4.tcp_available_congestion_control 2>/dev/null || printf 'N/A')"
+        cc="$(read_sysctl net.ipv4.tcp_congestion_control 2>/dev/null || printf 'N/A')"
+        qdisc="$(read_sysctl net.core.default_qdisc 2>/dev/null || printf 'N/A')"
+        avail="$(read_sysctl net.ipv4.tcp_available_congestion_control 2>/dev/null || printf 'N/A')"
         kver="$(uname -r)"
 
         printf '%sBBR 加速管理%s\n' "$C_CYAN" "$C_RESET"
@@ -1441,6 +1475,18 @@ docker_require() {
         log_err "Docker 守护进程未运行或当前用户无权访问"
         return 1
     fi
+}
+
+docker_status_banner() {
+    if ! have_cmd docker; then
+        printf '%sDocker 尚未安装%s\n' "$C_YELLOW" "$C_RESET"
+        return 1
+    fi
+    if ! docker info >/dev/null 2>&1; then
+        printf '%sDocker 未运行%s\n' "$C_YELLOW" "$C_RESET"
+        return 1
+    fi
+    return 0
 }
 
 docker_json_merge() {
@@ -1534,7 +1580,9 @@ docker_ps_menu() {
         safe_clear
         printf '%sDocker 容器管理%s\n' "$C_CYAN" "$C_RESET"
         printf '%s--------------------------------------------------------------%s\n' "$C_CYAN" "$C_RESET"
-        docker ps -a --format "table {{.ID}}\t{{.Names}}\t{{.Status}}\t{{.Ports}}" 2>/dev/null || printf 'Docker 未运行\n'
+        if docker_status_banner; then
+            docker ps -a --format "table {{.ID}}\t{{.Names}}\t{{.Status}}\t{{.Ports}}" 2>/dev/null || printf 'Docker 未运行\n'
+        fi
         printf '%s--------------------------------------------------------------%s\n' "$C_CYAN" "$C_RESET"
         printf '1. 创建新容器 (输入 docker run 命令)\n'
         printf '2. 启动指定容器             6. 启动所有容器\n'
@@ -1672,7 +1720,9 @@ docker_image_menu() {
         safe_clear
         printf '%sDocker 镜像管理%s\n' "$C_CYAN" "$C_RESET"
         printf '%s--------------------------------------------------------------%s\n' "$C_CYAN" "$C_RESET"
-        docker image ls 2>/dev/null || true
+        if docker_status_banner; then
+            docker image ls 2>/dev/null || true
+        fi
         printf '%s--------------------------------------------------------------%s\n' "$C_CYAN" "$C_RESET"
         printf '1. 拉取 / 更新指定镜像      3. 清理悬空镜像 (dangling)\n'
         printf '2. 删除指定镜像             4. 删除所有未使用镜像\n'
@@ -1737,7 +1787,9 @@ docker_network_menu() {
         safe_clear
         printf '%sDocker 网络管理%s\n' "$C_CYAN" "$C_RESET"
         printf '%s--------------------------------------------------------------%s\n' "$C_CYAN" "$C_RESET"
-        docker network ls 2>/dev/null || true
+        if docker_status_banner; then
+            docker network ls 2>/dev/null || true
+        fi
         printf '%s--------------------------------------------------------------%s\n' "$C_CYAN" "$C_RESET"
         printf '1. 创建网络    2. 容器加入网络    3. 容器退出网络    4. 删除网络\n'
         printf '%s--------------------------------------------------------------%s\n' "$C_CYAN" "$C_RESET"
@@ -1801,7 +1853,9 @@ docker_volume_menu() {
         safe_clear
         printf '%sDocker 卷管理%s\n' "$C_CYAN" "$C_RESET"
         printf '%s--------------------------------------------------------------%s\n' "$C_CYAN" "$C_RESET"
-        docker volume ls 2>/dev/null || true
+        if docker_status_banner; then
+            docker volume ls 2>/dev/null || true
+        fi
         printf '%s--------------------------------------------------------------%s\n' "$C_CYAN" "$C_RESET"
         printf '1. 创建新卷        2. 删除指定卷        3. 清理所有未使用卷\n'
         printf '%s--------------------------------------------------------------%s\n' "$C_CYAN" "$C_RESET"
@@ -2728,15 +2782,27 @@ tool_timezone_menu() {
     done
 }
 
+firewall_ensure_iptables() {
+    if have_cmd iptables; then
+        return 0
+    fi
+    log_warn "当前系统未安装 iptables。"
+    confirm_action "是否现在安装 iptables？" || return 130
+    pkg_install iptables
+}
+
 tool_firewall_menu() {
     require_root || return 1
     VT_IN_MENU=1
-    pkg_install iptables || true
     while true; do
         safe_clear
         printf '%s防火墙管理 (iptables)%s\n' "$C_CYAN" "$C_RESET"
         printf '%s----------------------------------%s\n' "$C_CYAN" "$C_RESET"
-        iptables -L INPUT -n --line-numbers 2>/dev/null | head -n 20 || true
+        if have_cmd iptables; then
+            iptables -L INPUT -n --line-numbers 2>/dev/null | head -n 20 || true
+        else
+            printf 'iptables 未安装。打开本菜单不会自动安装；执行规则变更前会询问是否安装。\n'
+        fi
         printf '%s----------------------------------%s\n' "$C_CYAN" "$C_RESET"
         printf '1. 开放指定端口 (TCP+UDP)     2. 关闭指定端口 (TCP+UDP)\n'
         printf '3. 放行指定 IP / 网段         4. 封禁指定 IP / 网段\n'
@@ -2761,6 +2827,7 @@ tool_firewall_menu() {
                     pause_continue 1
                     continue
                 fi
+                firewall_ensure_iptables || { pause_continue $?; continue; }
                 if [ "$sub" = "1" ]; then
                     iptables -I INPUT 1 -p tcp --dport "$val" -j ACCEPT
                     iptables -I INPUT 1 -p udp --dport "$val" -j ACCEPT
@@ -2782,6 +2849,7 @@ tool_firewall_menu() {
                     pause_continue 1
                     continue
                 fi
+                firewall_ensure_iptables || { pause_continue $?; continue; }
                 if [ "$sub" = "3" ]; then
                     iptables -I INPUT 1 -s "$val" -j ACCEPT
                     log_ok "已放行 ${val}"
@@ -2801,12 +2869,14 @@ tool_firewall_menu() {
                     pause_continue 1
                     continue
                 fi
+                firewall_ensure_iptables || { pause_continue $?; continue; }
                 iptables -D INPUT "$val" || rc=$?
                 pause_continue "$rc"
                 ;;
             6)
                 log_warn "该操作会清空 filter 表规则，可能影响 Docker / 现有防火墙策略。"
                 if confirm_action "确定清空 iptables 规则并放行全部端口吗？"; then
+                    firewall_ensure_iptables || { pause_continue $?; continue; }
                     iptables -P INPUT ACCEPT
                     iptables -P FORWARD ACCEPT
                     iptables -P OUTPUT ACCEPT

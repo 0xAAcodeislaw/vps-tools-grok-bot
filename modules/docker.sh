@@ -12,6 +12,18 @@ docker_require() {
     fi
 }
 
+docker_status_banner() {
+    if ! have_cmd docker; then
+        printf '%sDocker 尚未安装%s\n' "$C_YELLOW" "$C_RESET"
+        return 1
+    fi
+    if ! docker info >/dev/null 2>&1; then
+        printf '%sDocker 未运行%s\n' "$C_YELLOW" "$C_RESET"
+        return 1
+    fi
+    return 0
+}
+
 docker_json_merge() {
     local cfg="/etc/docker/daemon.json"
     local filter="$1"
@@ -103,7 +115,9 @@ docker_ps_menu() {
         safe_clear
         printf '%sDocker 容器管理%s\n' "$C_CYAN" "$C_RESET"
         printf '%s--------------------------------------------------------------%s\n' "$C_CYAN" "$C_RESET"
-        docker ps -a --format "table {{.ID}}\t{{.Names}}\t{{.Status}}\t{{.Ports}}" 2>/dev/null || printf 'Docker 未运行\n'
+        if docker_status_banner; then
+            docker ps -a --format "table {{.ID}}\t{{.Names}}\t{{.Status}}\t{{.Ports}}" 2>/dev/null || printf 'Docker 未运行\n'
+        fi
         printf '%s--------------------------------------------------------------%s\n' "$C_CYAN" "$C_RESET"
         printf '1. 创建新容器 (输入 docker run 命令)\n'
         printf '2. 启动指定容器             6. 启动所有容器\n'
@@ -241,7 +255,9 @@ docker_image_menu() {
         safe_clear
         printf '%sDocker 镜像管理%s\n' "$C_CYAN" "$C_RESET"
         printf '%s--------------------------------------------------------------%s\n' "$C_CYAN" "$C_RESET"
-        docker image ls 2>/dev/null || true
+        if docker_status_banner; then
+            docker image ls 2>/dev/null || true
+        fi
         printf '%s--------------------------------------------------------------%s\n' "$C_CYAN" "$C_RESET"
         printf '1. 拉取 / 更新指定镜像      3. 清理悬空镜像 (dangling)\n'
         printf '2. 删除指定镜像             4. 删除所有未使用镜像\n'
@@ -306,7 +322,9 @@ docker_network_menu() {
         safe_clear
         printf '%sDocker 网络管理%s\n' "$C_CYAN" "$C_RESET"
         printf '%s--------------------------------------------------------------%s\n' "$C_CYAN" "$C_RESET"
-        docker network ls 2>/dev/null || true
+        if docker_status_banner; then
+            docker network ls 2>/dev/null || true
+        fi
         printf '%s--------------------------------------------------------------%s\n' "$C_CYAN" "$C_RESET"
         printf '1. 创建网络    2. 容器加入网络    3. 容器退出网络    4. 删除网络\n'
         printf '%s--------------------------------------------------------------%s\n' "$C_CYAN" "$C_RESET"
@@ -370,7 +388,9 @@ docker_volume_menu() {
         safe_clear
         printf '%sDocker 卷管理%s\n' "$C_CYAN" "$C_RESET"
         printf '%s--------------------------------------------------------------%s\n' "$C_CYAN" "$C_RESET"
-        docker volume ls 2>/dev/null || true
+        if docker_status_banner; then
+            docker volume ls 2>/dev/null || true
+        fi
         printf '%s--------------------------------------------------------------%s\n' "$C_CYAN" "$C_RESET"
         printf '1. 创建新卷        2. 删除指定卷        3. 清理所有未使用卷\n'
         printf '%s--------------------------------------------------------------%s\n' "$C_CYAN" "$C_RESET"

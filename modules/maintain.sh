@@ -3,6 +3,7 @@
 
 sys_update() {
     require_root || return 1
+    confirm_action "确定更新系统软件包吗？" || return 130
     safe_clear
     log_info "正在更新系统软件包..."
     pkg_update_system
@@ -10,6 +11,7 @@ sys_update() {
 
 sys_clean() {
     require_root || return 1
+    confirm_action "确定执行系统垃圾清理吗？" || return 130
     safe_clear
     log_info "正在执行系统垃圾清理..."
     local before_kb after_kb freed_mb pm orphans

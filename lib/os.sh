@@ -260,6 +260,36 @@ current_timezone() {
     fi
 }
 
+# Read a kernel sysctl value. Prefer /proc/sys so non-root users without
+# /usr/sbin on PATH still see congestion control and qdisc on Debian.
+read_sysctl() {
+    local key="$1"
+    local proc="/proc/sys/${key//.//}"
+    local val="" sysctl_bin=""
+
+    if [ -r "$proc" ]; then
+        IFS= read -r val <"$proc" || true
+        val="${val%"${val##*[![:space:]]}"}"
+    fi
+    if [ -z "$val" ]; then
+        if have_cmd sysctl; then
+            sysctl_bin="sysctl"
+        elif [ -x /usr/sbin/sysctl ]; then
+            sysctl_bin="/usr/sbin/sysctl"
+        elif [ -x /sbin/sysctl ]; then
+            sysctl_bin="/sbin/sysctl"
+        fi
+        if [ -n "$sysctl_bin" ]; then
+            val="$("$sysctl_bin" -n "$key" 2>/dev/null || true)"
+        fi
+    fi
+    if [ -n "$val" ]; then
+        printf '%s\n' "$val"
+        return 0
+    fi
+    return 1
+}
+
 get_mem_mb() {
     awk '/MemTotal/ {printf "%d", $2/1024}' /proc/meminfo 2>/dev/null || printf '1024\n'
 }

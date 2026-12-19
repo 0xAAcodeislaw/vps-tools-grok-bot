@@ -85,12 +85,14 @@ basic_tools() {
                 ;;
             21)
                 require_root || continue
+                confirm_action "确定一键安装常用必备工具吗？" || continue
                 local rc=0
                 pkg_install "${VT_ESSENTIAL_TOOLS[@]}" || rc=$?
                 pause_continue "$rc"
                 ;;
             22)
                 require_root || continue
+                confirm_action "确定一键安装以上全部工具吗？" || continue
                 local rc=0
                 pkg_install "${VT_BASIC_TOOLS[@]}" || rc=$?
                 pause_continue "$rc"

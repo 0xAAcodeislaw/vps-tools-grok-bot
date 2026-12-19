@@ -127,6 +127,111 @@ else
     printf 'OK  confirm_action refuses in noninteractive mode\n'
 fi
 
+VPS_ASSUME_YES=1
+if confirm_action "should accept with --yes"; then
+    printf 'OK  confirm_action accepts --yes\n'
+else
+    printf 'FAIL confirm_action should accept --yes\n'
+    fail=1
+fi
+VPS_ASSUME_YES=0
+
+# /proc/sys reads must work even when sbin is absent from PATH
+proc_cc="$(tr -d '\n' </proc/sys/net/ipv4/tcp_congestion_control 2>/dev/null || true)"
+proc_qd="$(tr -d '\n' </proc/sys/net/core/default_qdisc 2>/dev/null || true)"
+proc_avail="$(tr -d '\n' </proc/sys/net/ipv4/tcp_available_congestion_control 2>/dev/null || true)"
+got_cc="$(read_sysctl net.ipv4.tcp_congestion_control || true)"
+got_qd="$(read_sysctl net.core.default_qdisc || true)"
+got_avail="$(read_sysctl net.ipv4.tcp_available_congestion_control || true)"
+assert_eq "read_sysctl congestion control" "$got_cc" "$proc_cc"
+assert_eq "read_sysctl default qdisc" "$got_qd" "$proc_qd"
+assert_eq "read_sysctl available congestion" "$got_avail" "$proc_avail"
+
+nonsbin_cc="$(PATH="/usr/bin:/bin" read_sysctl net.ipv4.tcp_congestion_control || true)"
+nonsbin_qd="$(PATH="/usr/bin:/bin" read_sysctl net.core.default_qdisc || true)"
+assert_eq "non-sbin PATH congestion control" "$nonsbin_cc" "$proc_cc"
+assert_eq "non-sbin PATH default qdisc" "$nonsbin_qd" "$proc_qd"
+assert_true "non-sbin PATH congestion is not N/A" test "$nonsbin_cc" != "N/A"
+assert_true "non-sbin PATH qdisc is not empty" test -n "$nonsbin_qd"
+
+# Write actions must ask for confirmation and honor --yes, without mutating the host.
+require_root() { return 0; }
+pkg_update_system() { printf 'UPDATED\n'; }
+
+VPS_NONINTERACTIVE=1
+VPS_ASSUME_YES=0
+update_out="$(sys_update 2>&1 || true)"
+if printf '%s\n' "$update_out" | grep -q 'UPDATED'; then
+    printf 'FAIL sys_update should not run without confirmation\n'
+    fail=1
+else
+    printf 'OK  sys_update waits for confirmation\n'
+fi
+
+clean_out="$(sys_clean 2>&1 || true)"
+if printf '%s\n' "$clean_out" | grep -q '正在执行系统垃圾清理'; then
+    printf 'FAIL sys_clean should not run without confirmation\n'
+    fail=1
+else
+    printf 'OK  sys_clean waits for confirmation\n'
+fi
+
+VPS_ASSUME_YES=1
+update_yes="$(sys_update 2>/dev/null || true)"
+if printf '%s\n' "$update_yes" | grep -q 'UPDATED'; then
+    printf 'OK  sys_update proceeds with --yes\n'
+else
+    printf 'FAIL sys_update should proceed with --yes\n'
+    fail=1
+fi
+VPS_ASSUME_YES=0
+
+pkg_install() { printf 'INSTALLED %s\n' "$*"; return 0; }
+VPS_NO_CLEAR=1
+VPS_NO_COLOR=1
+tools_no="$(printf '21\n22\n\n' | basic_tools 2>&1 || true)"
+if printf '%s\n' "$tools_no" | grep -q 'INSTALLED'; then
+    printf 'FAIL bulk tool install should wait for confirmation\n'
+    fail=1
+else
+    printf 'OK  bulk tool install waits for confirmation\n'
+fi
+
+tools_yes="$(printf '21\n\n' | VPS_ASSUME_YES=1 basic_tools 2>&1 || true)"
+if printf '%s\n' "$tools_yes" | grep -q 'INSTALLED'; then
+    printf 'OK  bulk tool install proceeds with --yes\n'
+else
+    printf 'FAIL bulk tool install should proceed with --yes\n'
+    fail=1
+fi
+
+have_cmd() {
+    if [ "$1" = "iptables" ]; then
+        return 1
+    fi
+    command -v "$1" >/dev/null 2>&1
+}
+fw_out="$(printf '\n' | tool_firewall_menu 2>&1 || true)"
+if printf '%s\n' "$fw_out" | grep -q 'INSTALLED'; then
+    printf 'FAIL opening firewall menu should not install iptables\n'
+    fail=1
+else
+    printf 'OK  opening firewall menu does not install iptables\n'
+fi
+if printf '%s\n' "$fw_out" | grep -q 'iptables 未安装'; then
+    printf 'OK  firewall menu shows missing iptables status\n'
+else
+    printf 'FAIL firewall menu should show missing iptables status\n'
+    fail=1
+fi
+
+if declare -F docker_status_banner >/dev/null; then
+    printf 'OK  docker_status_banner is defined\n'
+else
+    printf 'FAIL docker_status_banner missing\n'
+    fail=1
+fi
+
 if [ "$fail" -ne 0 ]; then
     printf 'UNIT TESTS FAILED\n'
     exit 1

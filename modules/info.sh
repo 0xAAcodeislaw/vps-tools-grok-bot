@@ -48,8 +48,8 @@ sys_info() {
     tx="${rx_tx##* }"
 
     local cc qdisc dns tz now_time runtime
-    cc="$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || printf 'N/A')"
-    qdisc="$(sysctl -n net.core.default_qdisc 2>/dev/null || printf 'N/A')"
+    cc="$(read_sysctl net.ipv4.tcp_congestion_control 2>/dev/null || printf 'N/A')"
+    qdisc="$(read_sysctl net.core.default_qdisc 2>/dev/null || printf 'N/A')"
     dns="$(dns_list)"
     tz="$(current_timezone)"
     now_time="$(date "+%Y-%m-%d %H:%M:%S")"
