@@ -1,6 +1,6 @@
-# vps-tools-grokbot (vt)
+# vps-tools-grok-bot (vt)
 
-轻量级 Linux VPS 运维工具箱。本仓库是 [0xAAcodeislaw/vps-tools](https://github.com/0xAAcodeislaw/vps-tools) 的独立维护版本：保留原工具箱的核心能力与中文交互菜单，并针对安全性、可靠性和可维护性做了全面审计与重写。
+轻量级 Linux VPS 运维工具箱。本仓库是 [0xAAcodeislaw/vps-tools](https://github.com/0xAAcodeislaw/vps-tools) 的独立维护版本，发布于 [0xAAcodeislaw/vps-tools-grok-bot](https://github.com/0xAAcodeislaw/vps-tools-grok-bot)：保留原工具箱的核心能力与中文交互菜单，并针对安全性、可靠性和可维护性做了全面审计与重写。
 
 借鉴自 [kejilion/sh](https://github.com/kejilion/sh)，去除了广告、数据统计上报及过重的建站/面板/游戏服务等功能，保留最常用、最核心的 VPS 日常管理能力。
 
@@ -20,8 +20,8 @@
 ### 从本仓库安装（推荐）
 
 ```bash
-git clone <本仓库地址> vps-tools-grokbot
-cd vps-tools-grokbot
+git clone https://github.com/0xAAcodeislaw/vps-tools-grok-bot.git
+cd vps-tools-grok-bot
 sudo bash scripts/install.sh
 vt
 ```
@@ -41,10 +41,17 @@ sudo bash dist/vt
 
 ### 远程安装说明
 
-上游仓库提供了 `curl | bash` 风格的一键命令。本版本默认改为更稳妥的本地/单文件安装。若你自行把 `dist/vt` 发布到 HTTPS 地址，可设置：
+上游仓库提供了 `curl | bash` 风格的一键命令。本版本默认改为更稳妥的本地/单文件安装。远程自更新默认从本仓库拉取：
 
 ```bash
-export VPS_RAW_BASE="https://example.com/vps-tools-grokbot"
+export VPS_RAW_BASE="https://raw.githubusercontent.com/0xAAcodeislaw/vps-tools-grok-bot/main"
+```
+
+也可下载单文件发行版后运行：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/0xAAcodeislaw/vps-tools-grok-bot/main/dist/vt -o /tmp/vt
+sudo bash /tmp/vt
 ```
 
 脚本更新菜单会从 `${VPS_RAW_BASE}/dist/vt` 拉取新版本，并在 `bash -n` 校验通过后替换 `/usr/local/bin/vt`。

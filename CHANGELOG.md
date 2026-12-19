@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.0.0 - vps-tools-grokbot
+## 2.0.0 - vps-tools-grok-bot
 
 基于上游 [0xAAcodeislaw/vps-tools](https://github.com/0xAAcodeislaw/vps-tools) `f1a1783` 的独立维护版本。功能菜单保持兼容，同时完成安全与可靠性重写。
 
@@ -28,4 +28,4 @@
 
 - 交互菜单编号、回车返回上一级、CLI 子命令与上游保持一致。
 - 需要 Bash 4+。
-- 自更新地址可通过 `VPS_RAW_BASE` 覆盖。
+- 默认自更新地址为 `https://raw.githubusercontent.com/0xAAcodeislaw/vps-tools-grok-bot/main`，可通过 `VPS_RAW_BASE` 覆盖。

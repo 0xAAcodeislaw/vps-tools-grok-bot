@@ -6,7 +6,7 @@
 
 VERSION="2.0.0"
 REPO_OWNER="${VPS_REPO_OWNER:-0xAAcodeislaw}"
-REPO_NAME="${VPS_REPO_NAME:-vps-tools-grokbot}"
+REPO_NAME="${VPS_REPO_NAME:-vps-tools-grok-bot}"
 RAW_BASE="${VPS_RAW_BASE:-https://raw.githubusercontent.com/${REPO_OWNER}/${REPO_NAME}/main}"
 SHORTCUT_NAME="vt"
 INSTALL_BIN="/usr/local/bin/${SHORTCUT_NAME}"
