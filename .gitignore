@@ -1,3 +1,5 @@
 *.bak
 *.tmp
+*.vt.bak
 .DS_Store
+/tmp/
